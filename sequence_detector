@@ -1,0 +1,50 @@
+module sequence_detector(
+    input wire clk,
+    input wire resetn,
+    input wire in,
+    output reg det
+    );
+    localparam S0 = 2'd0; // no match (empty)
+    localparam S1 = 2'd1; // saw "1"
+    localparam S2 = 2'd2; // saw "10"
+    localparam S3 = 2'd3; // saw "101"
+
+    reg [1:0] state, next_state;
+
+    // Next-state logic (combinational)
+    always @(*) begin
+        // defaults
+        next_state = state;
+        case (state)
+            S0: begin
+                if (in)      next_state = S1;
+                else         next_state = S0;
+            end
+            S1: begin
+                if (in)      next_state = S1;   // "1" followed by "1" -> still have suffix '1'
+                else         next_state = S2;   // 1 -> 0 => "10"
+            end
+            S2: begin
+                if (in)      next_state = S3;   // "10" + 1 -> "101"
+                else         next_state = S0;
+            end
+            S3: begin
+                if (in)      next_state = S1;   // "101" + 1 -> detected, suffix '1'
+                else         next_state = S2;   // "101" + 0 -> suffix '10'
+            end
+            default: next_state = S0;
+        endcase
+    end
+
+    // State register and output (sequential)
+    always @(posedge clk or negedge resetn) begin
+        if (!resetn) begin
+            state <= S0;
+            det   <= 1'b0;
+        end else begin
+            state <= next_state;
+            // Mealy output: det asserted when currently in S3 and input is 1 (i.e. we've seen 101 and the new bit=1)
+            det <= (state == S3 && in == 1'b1) ? 1'b1 : 1'b0;
+        end
+    end
+endmodule
