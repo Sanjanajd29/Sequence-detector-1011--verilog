@@ -1,0 +1,71 @@
+module sequence_detector_tb;
+reg clk;
+    reg resetn;
+    reg in;
+    wire det;
+
+    // Instantiate DUT
+    sequence_detector uut (
+        .clk(clk),
+        .resetn(resetn),
+        .in(in),
+        .det(det)
+    );
+
+    // Clock: 10ns period (100 MHz)
+    initial clk = 0;
+    always #5 clk = ~clk;
+
+    // Stimulus
+    initial begin
+        // initialize
+        resetn = 0;
+        in = 0;
+        #20;
+        resetn = 1;
+
+        // Send a sequence of bits (with overlaps)
+        // We'll send: 1 0 1 1 0 1 1 1 0 1 1
+        // Which contains overlapping occurrences of 1011
+        send_bit(1);
+        send_bit(0);
+        send_bit(1);
+        send_bit(1); // first detection here
+
+        send_bit(0);
+        send_bit(1);
+        send_bit(1); // second detection here (overlap)
+
+        send_bit(1);
+        send_bit(0);
+        send_bit(1);
+        send_bit(1); // third detection
+
+        // some random toggles
+        repeat (10) begin
+            send_bit($random % 2);
+        end
+
+        #100;
+        $display("Simulation finished.");
+        $stop;
+    end
+
+    // Task to drive one input bit for one full clock cycle
+    task send_bit(input bit);
+        begin
+            @(negedge clk);
+            in = bit;
+            @(negedge clk);
+            // Keep in stable across a full cycle (one posedge -> next posedge)
+            $display("Time=%0t : in=%b det=%b", $time, in, det);
+        end
+    endtask
+
+    // Monitor detection events
+    always @(posedge clk) begin
+        if (det) begin
+            $display(">>> Time=%0t : Sequence 1011 detected (det=1).", $time);
+        end
+    end
+    endmodule
